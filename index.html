@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Profile Demo</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        padding: 20px;
+    }
+
+    #profileContainer {
+        width: 200px;
+        height: 200px;
+        border-radius: 10px;
+        border: 2px dashed #999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    #profileImg {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: none;
+    }
+
+    #editIcon {
+        position: absolute;
+        bottom: 5px;
+        right: 5px;
+        width: 32px;
+        opacity: 0.7;
+        cursor: pointer;
+        display: none;
+    }
+
+    #uploadBtn {
+        padding: 10px 15px;
+        background: #1976d2;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+
+    #hiddenUpload {
+        display: none;
+    }
+
+    iframe {
+        display: none;
+    }
+</style>
+</head>
+<body>
+
+<h2>Profile Picture</h2>
+
+<div id="profileContainer">
+    <img id="profileImg" />
+    <!-- 你要的 jpg 笔 icon -->
+    <img id="editIcon" src="https://i.imgur.com/jwDXhjG.jpg" />
+</div>
+
+<br />
+
+<button id="uploadBtn">Upload Photo</button>
+<input type="file" accept="image/*" id="hiddenUpload">
+
+<!-- hidden iframe 用来 form 提交 -->
+<iframe id="hiddenFrame" name="hiddenFrame"></iframe>
+
+<!-- 用来上传写入 Base64 的 form（hidden + target iframe） -->
+<form id="uploadForm" action="https://script.google.com/macros/s/AKfycbyKMVs0oC7upw9GzaEPYnLAR04zKMI9L8TnKaG14UQekMf8Zw1_2eMNQLUp4I_JjWQI/exec" method="POST" target="hiddenFrame" style="display:none;">
+    <input type="hidden" name="action" value="saveBase64">
+    <input type="hidden" name="base64" id="base64Field">
+</form>
+
+<script>
+const uploadBtn = document.getElementById("uploadBtn");
+const hiddenUpload = document.getElementById("hiddenUpload");
+const profileImg = document.getElementById("profileImg");
+const editIcon = document.getElementById("editIcon");
+const base64Field = document.getElementById("base64Field");
+
+const GAS_URL = "https://script.google.com/macros/s/AKfycbyKMVs0oC7upw9GzaEPYnLAR04zKMI9L8TnKaG14UQekMf8Zw1_2eMNQLUp4I_JjWQI/exec";
+
+// 点按钮 → 打开 gallery
+uploadBtn.onclick = () => hiddenUpload.click();
+
+// 用户选择照片
+hiddenUpload.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const compressed = await compressImage(file, 600); // 压缩到最大宽 600px
+    const base64 = compressed.split(",")[1];
+
+    // 显示图片
+    profileImg.src = compressed;
+    profileImg.style.display = "block";
+    editIcon.style.display = "block";
+
+    // 用 iframe form 提交（必须！你要求的）
+    base64Field.value = base64;
+    document.getElementById("uploadForm").submit();
+};
+
+// 压缩函数（Canvas）
+function compressImage(file, maxWidth) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            const img = new Image();
+            img.onload = () => {
+                const scale = maxWidth / img.width;
+                const canvas = document.createElement("canvas");
+                canvas.width = maxWidth;
+                canvas.height = img.height * scale;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL("image/jpeg", 0.75));
+            };
+            img.src = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+// 页面加载 → 自动取 Base64 显示
+async function loadImageFromGAS() {
+    const res = await fetch(GAS_URL + "?action=getBase64");
+    const text = await res.text();
+
+    if (text.trim() !== "") {
+        profileImg.src = "data:image/jpeg;base64," + text;
+        profileImg.style.display = "block";
+        editIcon.style.display = "block";
+    }
+}
+loadImageFromGAS();
+
+// 点击笔 → 删除图片
+editIcon.onclick = async () => {
+    if (!confirm("Remove this profile picture?")) return;
+
+    profileImg.style.display = "none";
+    editIcon.style.display = "none";
+
+    await fetch(GAS_URL + "?action=deleteBase64");
+};
+</script>
+
+</body>
+</html>
