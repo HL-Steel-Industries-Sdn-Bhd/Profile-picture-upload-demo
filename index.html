@@ -99,7 +99,7 @@ hiddenUpload.onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    const compressed = await compressImage(file, 200); // 压缩到最大宽 600px
+    const compressed = await compressImage(file, 1000); // 压缩到最大宽 600px
     const base64 = compressed.split(",")[1];
 
     // 显示图片
